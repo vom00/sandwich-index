@@ -26,6 +26,19 @@ import { describeKey, normalizeCredentials } from "@/lib/firebase/private-key";
 const projectId = process.env.FIREBASE_PROJECT_ID ?? "demo-sandwich-index";
 const useEmulator = process.env.FIRESTORE_EMULATOR_HOST !== undefined;
 
+/**
+ * Whether `createApp` has something to sign in with: the emulator, a stored
+ * key, or Google's own hosting. The same test `createApp` makes before it
+ * throws, so a caller can ask first instead of catching.
+ */
+export function hasAdminCredentials(): boolean {
+  if (useEmulator) return true;
+  const hasKey = process.env.FIREBASE_CLIENT_EMAIL !== undefined && process.env.FIREBASE_PRIVATE_KEY !== undefined;
+  const onGoogleCloud =
+    process.env.FIREBASE_CONFIG !== undefined || process.env.K_SERVICE !== undefined;
+  return hasKey || onGoogleCloud;
+}
+
 function createApp(): App {
   if (getApps().length > 0) return getApp();
 
