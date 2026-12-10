@@ -12,7 +12,7 @@ import {
   getAdminDb,
 } from "@/lib/firebase/admin";
 import { statusForSubmission } from "@/lib/pricing";
-import type { PriceSource, SubmissionStatus } from "@/types";
+import { PRICE_EXCLUDED_SOURCES, type PriceSource, type SubmissionStatus } from "@/types";
 
 /**
  * The server half of logging a price.
@@ -133,7 +133,12 @@ export async function recordSubmission(
     if (!store.exists) return { ok: false, reason: "store_not_found" };
 
     const current = store.get("priceCents");
-    const status = statusForSubmission(priceCents, typeof current === "number" ? current : null);
+    // A source that never sets the price (delivery) has nothing to hold it
+    // back from, and `reconcile` skips those reports, so a held one would
+    // never be released. It is recorded as accepted and shown, never priced.
+    const status = PRICE_EXCLUDED_SOURCES.includes(source)
+      ? "accepted"
+      : statusForSubmission(priceCents, typeof current === "number" ? current : null);
 
     transaction.create(submissionRef, {
       storeId,
