@@ -147,13 +147,20 @@ export function LogRunExperience() {
     [overridden],
   );
 
-  /** Rows with something typed in them, in the order they appear on screen. */
+  /**
+   * Rows with something typed in them and not yet sent, in the order they
+   * appear on screen. A row already logged or held keeps its value on screen
+   * but is left out, so a second Save sends only the new rows.
+   */
   const filled = useMemo(
     () =>
       candidates.filter(
-        (candidate) => enterable(candidate) && !isBlank(inputs[candidate.store.id] ?? ""),
+        (candidate) =>
+          enterable(candidate) &&
+          !isBlank(inputs[candidate.store.id] ?? "") &&
+          !isSent(outcomes[candidate.store.id]),
       ),
-    [candidates, inputs, enterable],
+    [candidates, inputs, enterable, outcomes],
   );
 
   /** Rows that are filled in but would not survive validation. */
@@ -481,7 +488,7 @@ export function LogRunExperience() {
                           autoComplete="off"
                           placeholder="3.19"
                           value={value}
-                          disabled={running || outcome.kind === "saved"}
+                          disabled={running || isSent(outcome)}
                           aria-invalid={error !== null}
                           aria-describedby={
                             [error !== null ? errorId : null, !matchable ? noteId : null]
@@ -551,6 +558,11 @@ export function LogRunExperience() {
   );
 }
 
+/** Whether a row's price has already reached the server (logged or held). */
+function isSent(outcome: RowOutcome | undefined): boolean {
+  return outcome?.kind === "saved" || outcome?.kind === "held";
+}
+
 function Stat({ label, value }: { label: string; value: number }) {
   return (
     <div className="bg-paper-raised px-4 py-3">
@@ -596,7 +608,7 @@ function RowStatus({ outcome }: { outcome: RowOutcome }) {
       );
     case "failed":
       return (
-        <span className="flex w-24 shrink-0 items-start gap-1.5 text-sm text-danger">
+        <span className="flex min-w-24 max-w-48 shrink-0 items-start gap-1.5 text-sm text-danger">
           <TriangleAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
           {outcome.message}
         </span>

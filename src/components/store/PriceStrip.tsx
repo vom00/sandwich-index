@@ -62,8 +62,8 @@ export function PriceStrip({ priceCents }: { priceCents: number }) {
       </p>
       <p className="mt-2 text-ink-muted">
         At <span className="tabular font-medium text-ink">{formatCents(priceCents)}</span>, this store is cheaper than{" "}
-        <span className="font-medium text-ink">{share(above, total)}</span> of the {formatCount(total)} stores priced
-        nationally, and pricier than <span className="font-medium text-ink">{share(below, total)}</span>.
+        <span className="font-medium text-ink">{share(above, total)}</span> of the {formatCount(total)} stores in{" "}
+        {feedName(strip.source.feed)}&rsquo;s national snapshot, and pricier than <span className="font-medium text-ink">{share(below, total)}</span>.
       </p>
 
       <SettleOnView className="mt-5">

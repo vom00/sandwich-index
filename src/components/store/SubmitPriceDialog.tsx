@@ -11,6 +11,7 @@ import { formatCents } from "@/lib/money";
 import { readPriceInput } from "@/lib/price-input";
 import { submitPrice, type SubmitFailureReason } from "@/lib/submissions";
 import {
+  PRICE_EXCLUDED_SOURCES,
   PRICE_SOURCES,
   PRICE_SOURCE_LABELS,
   type PriceSource,
@@ -63,6 +64,7 @@ function errorFor(raw: string): string | null {
 interface Accepted {
   priceCents: number;
   status: SubmissionStatus;
+  source: PriceSource;
 }
 
 interface Failure {
@@ -168,7 +170,7 @@ export function SubmitPriceDialog({
       setSubmitting(false);
 
       if (result.ok) {
-        setAccepted({ priceCents: parsed.cents, status: result.status });
+        setAccepted({ priceCents: parsed.cents, status: result.status, source });
         // The write already committed; what the page shows catches up when
         // the dialog closes (`handleExitComplete`).
         refreshOnClose.current = true;
@@ -537,7 +539,13 @@ function Confirmation({
             <span className="tabular">{formatCents(accepted.priceCents)}</span> logged
           </h3>
 
-          {accepted.status === "accepted" ? (
+          {PRICE_EXCLUDED_SOURCES.includes(accepted.source) ? (
+            <p className="mt-1.5 text-sm leading-relaxed text-ink-muted">
+              It is recorded in this store&rsquo;s log. Delivery prices are
+              shown but never become the store&rsquo;s price, because the
+              platforms add their own markup.
+            </p>
+          ) : accepted.status === "accepted" ? (
             <p className="mt-1.5 text-sm leading-relaxed text-ink-muted">
               That is this store&rsquo;s price from now on. Close this and
               you&rsquo;ll see it land on the page.

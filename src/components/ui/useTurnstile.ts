@@ -34,6 +34,13 @@ declare global {
   }
 }
 
+/**
+ * How long a submission waits for a token. An interaction-only challenge
+ * that nobody answers would otherwise leave the button spinning; a null
+ * token lets the server say what went wrong and the visitor try again.
+ */
+const TOKEN_TIMEOUT_MS = 60_000;
+
 let loading: Promise<TurnstileApi | null> | null = null;
 
 function loadTurnstile(): Promise<TurnstileApi | null> {
@@ -60,6 +67,8 @@ export function useTurnstile(): {
 } {
   const slotRef = useRef<HTMLDivElement | null>(null);
   const widget = useRef<string | null>(null);
+  /** The slot element the widget was rendered into. */
+  const renderedIn = useRef<HTMLElement | null>(null);
   const waiting = useRef<((token: string | null) => void) | null>(null);
 
   const settle = useCallback((token: string | null) => {
@@ -76,7 +85,20 @@ export function useTurnstile(): {
     return new Promise<string | null>((resolve) => {
       waiting.current?.(null);
       waiting.current = resolve;
+      // The slot can sit inside a form that unmounts (the price dialog's form
+      // goes when the dialog closes or shows its confirmation). A widget left
+      // in an earlier slot is gone from the page, and resetting or running it
+      // never calls back, so render a fresh one into the slot that is there.
+      if (widget.current !== null && renderedIn.current !== slot) {
+        try {
+          api.remove(widget.current);
+        } catch {
+          // Its container is already gone; nothing left to remove.
+        }
+        widget.current = null;
+      }
       if (widget.current === null) {
+        renderedIn.current = slot;
         widget.current = api.render(slot, {
           sitekey: SITE_KEY,
           execution: "execute",
@@ -90,6 +112,9 @@ export function useTurnstile(): {
         api.reset(widget.current);
       }
       api.execute(widget.current);
+      window.setTimeout(() => {
+        if (waiting.current === resolve) settle(null);
+      }, TOKEN_TIMEOUT_MS);
     });
   }, [settle]);
 
@@ -98,6 +123,7 @@ export function useTurnstile(): {
       settle(null);
       if (widget.current !== null) window.turnstile?.remove(widget.current);
       widget.current = null;
+      renderedIn.current = null;
     },
     [settle],
   );
