@@ -608,7 +608,7 @@ function RowStatus({ outcome }: { outcome: RowOutcome }) {
       );
     case "failed":
       return (
-        <span className="flex w-24 shrink-0 items-start gap-1.5 text-sm text-danger">
+        <span className="flex min-w-24 max-w-48 shrink-0 items-start gap-1.5 text-sm text-danger">
           <TriangleAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
           {outcome.message}
         </span>

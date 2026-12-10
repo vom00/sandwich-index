@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { HISTORY_RATE, rateLimited } from "@/lib/rate-limit";
 import { getStore, getSubmissionsForStore } from "@/lib/stores.server";
 import { storeIdSchema } from "@/lib/validation";
 
@@ -11,9 +12,12 @@ import { storeIdSchema } from "@/lib/validation";
  * came from.
  */
 export async function GET(
-  _request: Request,
+  request: Request,
   context: RouteContext<"/api/stores/[id]/history">,
 ): Promise<NextResponse> {
+  const limited = rateLimited(HISTORY_RATE, request);
+  if (limited !== null) return limited;
+
   const { id } = await context.params;
 
   const parsed = storeIdSchema.safeParse(id);

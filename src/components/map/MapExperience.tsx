@@ -171,8 +171,11 @@ export function MapExperience() {
           // away, so a removed feed's price doesn't linger on this screen.
           const changed =
             result.created > 0 ||
+            (result.updated ?? 0) > 0 ||
             (result.addresses?.resolved ?? 0) > 0 ||
+            (result.numbers?.assigned ?? 0) > 0 ||
             (result.feedPrices?.recorded ?? 0) > 0 ||
+            (result.feedPrices?.recomputed ?? 0) > 0 ||
             (result.feedPrices?.retired ?? 0) > 0;
           if (changed) {
             const refreshed = await fetchStores(position);
@@ -398,7 +401,7 @@ export function MapExperience() {
                 </button>
               }
             />
-          ) : stores.length === 0 && loaded ? (
+          ) : stores.length === 0 && loaded && !syncing ? (
             <EmptyState
               title="No stores tracked here yet"
               body="We have no McDonald's locations on file within fifteen miles. That usually means there are none nearby, or, outside the US, that OpenStreetMap has none mapped here."

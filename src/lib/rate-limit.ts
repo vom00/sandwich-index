@@ -116,5 +116,11 @@ export function resetRateLimits(): void {
 export const STORES_RATE: RateLimitRule = { name: "stores", limit: 60, windowMs: 60_000 };
 export const SYNC_RATE: RateLimitRule = { name: "sync", limit: 12, windowMs: 60_000 };
 export const RECOMPUTE_RATE: RateLimitRule = { name: "recompute", limit: 12, windowMs: 60_000 };
+/** The map's store sheet reads a store's history on every selection. */
+export const HISTORY_RATE: RateLimitRule = { name: "history", limit: 60, windowMs: 60_000 };
+/** A receipt's restaurant number, looked up once per photo read. */
+export const BY_NUMBER_RATE: RateLimitRule = { name: "by-number", limit: 30, windowMs: 60_000 };
+/** A typed ZIP; each one not cached costs a call to the outside geocoders. */
+export const GEOCODE_RATE: RateLimitRule = { name: "geocode", limit: 20, windowMs: 60_000 };
 /** A log run submits one store after another, so this allows a brisk run. */
 export const SUBMIT_RATE: RateLimitRule = { name: "submit", limit: 20, windowMs: 60_000 };

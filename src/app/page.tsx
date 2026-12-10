@@ -244,7 +244,7 @@ function Hero({ snapshot }: { snapshot: IndexSnapshot }) {
               </span>
               <span className="chip">
                 {/* Not a <b>: the two prices in <b> are the ones the counter chapter lists. */}
-                <span className="tabular font-medium text-ink">{formatCount(snapshot.pricedStoreCount)}</span> priced
+                <span className="tabular font-medium text-ink">{formatCount(snapshot.pricedStoreCount)}</span> with a current price
               </span>
             </p>
           ) : null}

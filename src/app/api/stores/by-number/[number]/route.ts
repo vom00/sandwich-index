@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { BY_NUMBER_RATE, rateLimited } from "@/lib/rate-limit";
 import { storeLabel } from "@/lib/store-label";
 import { getStoreByRestaurantNumber } from "@/lib/stores.server";
 import { restaurantNumberSchema } from "@/lib/validation";
@@ -13,9 +14,12 @@ import { restaurantNumberSchema } from "@/lib/validation";
  * just refusing.
  */
 export async function GET(
-  _request: Request,
+  request: Request,
   context: RouteContext<"/api/stores/by-number/[number]">,
 ): Promise<NextResponse> {
+  const limited = rateLimited(BY_NUMBER_RATE, request);
+  if (limited !== null) return limited;
+
   const { number } = await context.params;
 
   const parsed = restaurantNumberSchema.safeParse(number);

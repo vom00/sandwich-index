@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { GEOCODE_RATE, rateLimited } from "@/lib/rate-limit";
 import { zipSchema } from "@/lib/validation";
 import { siteUrl } from "@/lib/site";
 
@@ -118,6 +119,9 @@ async function viaPhoton(zip: string): Promise<Located | null> {
 }
 
 export async function GET(request: Request): Promise<NextResponse> {
+  const limited = rateLimited(GEOCODE_RATE, request);
+  if (limited !== null) return limited;
+
   const { searchParams } = new URL(request.url);
 
   const parsed = zipSchema.safeParse(searchParams.get("zip") ?? "");
