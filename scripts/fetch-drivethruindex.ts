@@ -9,6 +9,7 @@
  *   npm run fetch:drivethruindex -- --missing    # read the stores our list lacks, for us-stores-dti.json
  *   npm run fetch:drivethruindex -- --unlisted   # try our stores its sitemaps leave out, at their usual path
  *   npm run fetch:drivethruindex -- --shard 1/2  # read every other store (the scheduled refresh runs 1/2, then 2/2)
+ *   npm run fetch:drivethruindex -- --check      # say whether it has newer prices than the snapshot, reading no store page
  *   npm run fetch:drivethruindex -- --merge      # write the newest row per store, across runs, into the snapshot
  *
  * robots.txt first; it asks for no crawl delay, so this keeps its own
@@ -31,7 +32,14 @@ import { dirname, resolve } from "node:path";
 
 import dtiStoreRows from "../src/data/us-stores-dti.json";
 import usStoreRows from "../src/data/us-stores.json";
-import { DTI_MIN_DELAY_SECONDS, DTI_ORIGIN, parseDtiStorePage, restaurantNumberFromPath } from "../src/lib/drivethruindex";
+import {
+  DTI_MIN_DELAY_SECONDS,
+  DTI_ORIGIN,
+  DTI_STATUS_PATH,
+  newestDtiDay,
+  parseDtiStorePage,
+  restaurantNumberFromPath,
+} from "../src/lib/drivethruindex";
 import { parseFeedFile } from "../src/lib/feed-match";
 import { delaySeconds, isAllowed, parseRobots, type RobotsRules } from "../src/lib/robots";
 import { distanceMeters } from "../src/lib/geohash";
@@ -222,6 +230,40 @@ async function read(
 }
 
 /**
+ * Whether a full read could bring anything new: the newest day its status page
+ * gives for US McDonald's against the newest day in the snapshot. Two requests
+ * in place of 13,800 when its own runs have stopped, as they did in late
+ * November 2026. When the status page can't be read or says nothing about
+ * McDonald's, the answer is yes, so a change to that page never stops a refresh.
+ */
+async function check(): Promise<void> {
+  const robots = await fetch(`${DTI_ORIGIN}/robots.txt`, { headers: { "User-Agent": USER_AGENT } });
+  if (!robots.ok) {
+    console.error(`robots.txt answered ${robots.status}; not reading without it.`);
+    process.exit(1);
+  }
+  const body = await makeFetcher(parseRobots(await robots.text()))(DTI_STATUS_PATH);
+  let theirs: string | null = null;
+  try {
+    theirs = body === null ? null : newestDtiDay(JSON.parse(body));
+  } catch {
+    console.log("The status page isn't JSON any more.");
+  }
+  const { rows } = JSON.parse(readFileSync(SNAPSHOT, "utf8")) as { rows: Row[] };
+  const ours = rows.reduce((max, row) => (row.observedAt > max ? row.observedAt : max), "").slice(0, 10);
+  const fresh = theirs === null || theirs > ours;
+  const message =
+    theirs === null
+      ? "Drive Thru Index's status page gives no day for McDonald's, so read to find out."
+      : fresh
+        ? `Drive Thru Index has prices from ${theirs}; the snapshot's newest are from ${ours}.`
+        : `Nothing newer to read: Drive Thru Index last had US McDonald's prices on ${theirs}, and the snapshot already has ${ours}.`;
+  console.log(message);
+  if (!fresh && process.env.GITHUB_ACTIONS) console.log(`::warning title=Price source has stopped::${message}`);
+  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `fresh=${fresh}\n`);
+}
+
+/**
  * Replace the snapshot with each store's newest row: the snapshot as it stands,
  * then every run in `feeds/` in date order. A page a run missed (gone from a
  * sitemap that day, or unreadable) keeps the last price read for it, even on
@@ -341,6 +383,11 @@ function parseShard(value: string | undefined): { index: number; count: number }
 
 if (process.argv.includes("--merge")) {
   merge();
+} else if (process.argv.includes("--check")) {
+  check().catch((error: unknown) => {
+    console.error(error);
+    process.exit(1);
+  });
 } else {
   const limit = Number.parseInt(values("--limit") ?? "", 10);
   const runDate = values("--run") ?? new Date().toISOString().slice(0, 10);

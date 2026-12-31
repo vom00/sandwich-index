@@ -37,6 +37,28 @@ export interface DtiStorePage {
   location: { lat: number; lng: number; state: string | null; postcode: string | null } | null;
 }
 
+/** Its status page, which its robots.txt opens to readers: every chain's daily runs. */
+export const DTI_STATUS_PATH = "/api/status";
+
+/**
+ * The newest day (YYYY-MM-DD) Drive Thru Index has US McDonald's prices from,
+ * by its status page, or null when the page doesn't say. `daily` lists the
+ * days of the last two weeks that brought prices; `stores` gives the last day
+ * a chain's stores were seen, which is all that is left once a chain's runs
+ * have failed for longer than that.
+ */
+export function newestDtiDay(status: unknown): string | null {
+  const list = (key: string): Record<string, unknown>[] => {
+    const value = (status as Record<string, unknown> | null)?.[key];
+    return Array.isArray(value) ? value.filter((entry) => typeof entry === "object" && entry !== null && entry.chain === "mcdonalds") : [];
+  };
+  const days = [
+    ...list("daily").filter((entry) => Number(entry.stores_priced) > 0).map((entry) => entry.run_date),
+    ...list("stores").map((entry) => entry.last_seen),
+  ].filter((day): day is string => typeof day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(day));
+  return days.sort().at(-1) ?? null;
+}
+
 /** The menu's own names for the sandwich itself, not a meal, patty or the spicy one. */
 const MCCHICKEN = /^mcchicken(?: sandwich)?$/i;
 

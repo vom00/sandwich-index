@@ -49,6 +49,15 @@ describe("the monthly video's scenes", () => {
     expect(plan.dropped.map((entry) => entry.reason)).toEqual(["no readings", "no earlier reading", "not counted"]);
   });
 
+  it("leaves out the map when the month has no readings, as it would show another month's prices", () => {
+    const plan = planScenes(
+      { ...november, feed: null, missing: [...november.missing, { field: "feed", reason: "no reading this month" }] },
+      map,
+    );
+    expect(plan.scenes.map((scene) => scene.id)).not.toContain("country");
+    expect(plan.dropped).toContainEqual({ id: "country", reason: "no reading this month" });
+  });
+
   it("shows the confirmed count when the file has one", () => {
     const plan = planScenes({ ...november, confirmed: { count: 4 }, missing: [] }, map);
     expect(plan.scenes.map((scene) => scene.id)).toContain("confirmed");

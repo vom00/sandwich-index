@@ -6,6 +6,8 @@
 # Drive Thru Index readings, without the live database, so the visitor-report
 # scene is left out (the render log says so). Nothing is committed, deployed
 # or posted: the video is a file to download from the run's page.
+#
+# A month with no readings has no video: the job stops there with a warning.
 name: Monthly video
 
 on:
@@ -29,7 +31,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
+      # The whole history: a month's price changes are counted against the
+      # snapshot as it was committed before the month began.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -49,17 +55,31 @@ jobs:
           npm ci --no-audit --no-fund
           npm run build:monthly-story -- --month "${{ steps.month.outputs.month }}"
 
+      - id: story
+        env:
+          MONTH: ${{ steps.month.outputs.month }}
+        run: |
+          if jq -e '.feed != null' "src/data/monthly/$MONTH.json" > /dev/null; then
+            echo "prices=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "prices=false" >> "$GITHUB_OUTPUT"
+            echo "::warning title=No video for $MONTH::There are no price readings from $MONTH in the committed snapshot. Merge that month's Drive Thru Index refresh, then run this again by hand."
+          fi
+
       - name: Install Remotion
+        if: steps.story.outputs.prices == 'true'
         working-directory: video
         run: |
           npm ci --no-audit --no-fund
           npx remotion browser ensure
 
       - name: Render
+        if: steps.story.outputs.prices == 'true'
         working-directory: video
         run: node render.mjs "${{ steps.month.outputs.month }}"
 
       - uses: actions/upload-artifact@v4
+        if: steps.story.outputs.prices == 'true'
         with:
           name: monthly-video-${{ steps.month.outputs.month }}
           path: video/out/${{ steps.month.outputs.month }}.mp4
