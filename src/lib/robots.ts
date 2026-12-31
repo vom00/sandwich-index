@@ -5,6 +5,7 @@
  */
 
 export interface RobotsRules {
+  allow: string[];
   disallow: string[];
   crawlDelaySeconds: number | null;
 }
@@ -14,7 +15,7 @@ export interface RobotsRules {
  * not a search engine, so the named groups don't apply to us.
  */
 export function parseRobots(text: string): RobotsRules {
-  const rules: RobotsRules = { disallow: [], crawlDelaySeconds: null };
+  const rules: RobotsRules = { allow: [], disallow: [], crawlDelaySeconds: null };
   let inStarGroup = false;
   let lastWasAgent = false;
 
@@ -35,6 +36,7 @@ export function parseRobots(text: string): RobotsRules {
     lastWasAgent = false;
     if (!inStarGroup) continue;
 
+    if (field === "allow" && value !== "") rules.allow.push(value);
     if (field === "disallow" && value !== "") rules.disallow.push(value);
     if (field === "crawl-delay") {
       const seconds = Number.parseFloat(value);
@@ -44,8 +46,11 @@ export function parseRobots(text: string): RobotsRules {
   return rules;
 }
 
+/** The longest rule that fits the path decides, and Allow wins a tie (RFC 9309, 2.2.2). */
 export function isAllowed(path: string, rules: RobotsRules): boolean {
-  return !rules.disallow.some((prefix) => path.startsWith(prefix));
+  const longest = (prefixes: string[]) =>
+    prefixes.reduce((length, prefix) => (path.startsWith(prefix) ? Math.max(length, prefix.length) : length), -1);
+  return longest(rules.allow) >= longest(rules.disallow);
 }
 
 /** The wait between requests: what robots.txt asks for, and never less than `floorSeconds`. */

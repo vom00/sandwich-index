@@ -705,6 +705,13 @@ after the other, a third runs the passes, merges, runs the unit tests and
 opens a pull request. Merging it deploys the new prices; syncs then record
 only prices that changed or are more than two weeks newer.
 
+It first asks Drive Thru Index's status page (`--check`) for the newest day it
+has US McDonald's prices from, and stops with a warning when the snapshot
+already has that day. On 2026-12-31 that page showed its McDonald's runs
+failing with "403 Access Denied" from McDonald's own API, its newest US prices
+dated 2026-11-24, and the reads of December 2 and 16 had come back the same
+but for one row.
+
 ### MenuPriceTracker (removed)
 
 Shown from 2026-10-11 by the owner's decision and removed by the owner on

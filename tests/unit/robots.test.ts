@@ -38,6 +38,14 @@ Disallow: /internal/
     expect(isAllowed("/search?q=irving", rules)).toBe(false);
   });
 
+  it("lets a longer Allow open one page of a disallowed folder", () => {
+    // drivethruindex.com's file on 2026-12-31.
+    const rules = parseRobots("User-agent: *\nAllow: /\nAllow: /api/status\nDisallow: /api/\nDisallow: /press/render/");
+    expect(isAllowed("/api/status", rules)).toBe(true);
+    expect(isAllowed("/api/prices", rules)).toBe(false);
+    expect(isAllowed("/restaurants/us/vt/barre/mcdonalds-12751", rules)).toBe(true);
+  });
+
   it("waits what the file asks, and never less than our own floor", () => {
     expect(delaySeconds(parseRobots("User-agent: *\nCrawl-delay: 2"), 10)).toBe(10);
     expect(delaySeconds(parseRobots("User-agent: *\nCrawl-delay: 30"), 10)).toBe(30);

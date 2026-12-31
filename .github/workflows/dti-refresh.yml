@@ -8,6 +8,10 @@
 # stores the sitemaps leave out, stores our list lacks), merges, runs the unit
 # tests (which include "the snapshot parses whole") and opens the PR.
 #
+# Before any of that, the first job asks its status page whether it has US
+# McDonald's prices newer than the snapshot. If not, the rest is skipped and
+# the run carries a warning that says since when.
+#
 # Once merged and deployed, map visits and syncs record only prices that
 # changed, or that are more than two weeks newer (`FEED_RECHECK_MS`), so a
 # refresh costs a few thousand Firestore writes, not one per store.
@@ -30,12 +34,22 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       run: ${{ steps.date.outputs.run }}
+      fresh: ${{ steps.check.outputs.fresh }}
     steps:
       - id: date
         run: echo "run=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - id: check
+        run: npm run fetch:drivethruindex -- --check
 
   read-1:
     needs: plan
+    if: needs.plan.outputs.fresh == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 345
     steps:
@@ -55,7 +69,7 @@ jobs:
 
   read-2:
     needs: [plan, read-1]
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && needs.plan.outputs.fresh == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 345
     steps:
@@ -75,7 +89,7 @@ jobs:
 
   finish:
     needs: [plan, read-1, read-2]
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && needs.plan.outputs.fresh == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 180
     permissions:

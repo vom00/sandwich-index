@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { parseDtiStorePage, restaurantNumberFromPath } from "@/lib/drivethruindex";
+import { newestDtiDay, parseDtiStorePage, restaurantNumberFromPath } from "@/lib/drivethruindex";
 
 /** The parts of a store page the parser reads, in the page's own markup (2026-10-21). */
 function page({ rows, checked = "2026-10-21" }: { rows: string; checked?: string }): string {
@@ -26,6 +26,32 @@ describe("restaurantNumberFromPath", () => {
     expect(restaurantNumberFromPath("/restaurants/us/vt/barre/mcdonalds-12751?lang=de")).toBeNull();
     expect(restaurantNumberFromPath("/restaurants/us/nv/sparks/taco-bell-036244")).toBeNull();
     expect(restaurantNumberFromPath("/restaurants/au/nsw/sydney/mcdonalds-123")).toBeNull();
+  });
+});
+
+describe("newestDtiDay", () => {
+  const stores = [
+    { chain: "mcdonalds", stores: 13823, last_seen: "2026-11-22" },
+    { chain: "mcdonalds_tr", stores: 257, last_seen: "2026-12-27" },
+  ];
+
+  it("takes the last day the stores were seen once the daily runs have stopped", () => {
+    const daily = [{ chain: "mcdonalds_tr", run_date: "2026-12-31", stores_priced: 257 }];
+    expect(newestDtiDay({ daily, stores })).toBe("2026-11-22");
+  });
+
+  it("takes the newest day that brought prices while they run", () => {
+    const daily = [
+      { chain: "mcdonalds", run_date: "2026-12-30", stores_priced: 13810 },
+      { chain: "mcdonalds", run_date: "2026-12-31", stores_priced: 0 },
+    ];
+    expect(newestDtiDay({ daily, stores })).toBe("2026-12-30");
+  });
+
+  it("says nothing when the page has changed shape", () => {
+    for (const status of [null, [], "ok", {}, { daily: "x", stores: [null, { chain: "mcdonalds" }] }]) {
+      expect(newestDtiDay(status)).toBeNull();
+    }
   });
 });
 

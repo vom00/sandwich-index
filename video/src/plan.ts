@@ -45,7 +45,10 @@ export function planScenes(story: MonthlyStory, map: PriceMap): ScenePlan {
   const wanted: SceneId[] = ["title"];
   const dropped: ScenePlan["dropped"] = [];
 
-  if (map.generatedFrom.priced > 0) wanted.push("country");
+  // The map draws the newest prices on file, whenever they were read, so
+  // without a reading from this month it would show another month's.
+  if (story.feed === null) dropped.push({ id: "country", reason: reason(story, "feed") });
+  else if (map.generatedFrom.priced > 0) wanted.push("country");
   else dropped.push({ id: "country", reason: "the price map has no priced stores" });
 
   if (story.states !== null) wanted.push("states");
